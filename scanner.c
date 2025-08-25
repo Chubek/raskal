@@ -128,6 +128,164 @@ insert_kw_token (Keyword_t lexeme)
   TSPTR++;
 }
 
+static inline const char *
+lex_ident (void)
+{
+  const char *ident = calloc (32, sizeof (char));
+  size_t len = 0, cap = 32;
+
+  while (isalnum (TOP_CHAR) || TOP_CHAR == '_')
+    {
+      if (len + 1 >= cap)
+        {
+          cap *= 2;
+          ident = realloc (ident, cap);
+        }
+      ident[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  ident[len] = '\0';
+  return ident;
+}
+
+static inline intmax_t
+lex_hex (void)
+{
+  char buf[128] = { 0 };
+  size_t len = 0;
+
+  while (isxdigit (TOP_CHAR))
+    {
+      buf[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  return strtoimax (&buf[0], NULL, 16);
+}
+
+static inline intmax_t
+lex_oct (void)
+{
+  char buf[128] = { 0 };
+  size_t len = 0;
+
+  while (isodigit (TOP_CHAR))
+    {
+      buf[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  return strtoimax (&buf[0], NULL, 8);
+}
+
+static inline intmax_t
+lex_bin (void)
+{
+  char buf[128] = { 0 };
+  size_t len = 0;
+
+  while (TOP_CHAR == '1' || TOP_CHAR == '0')
+    {
+      buf[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  return strtoimax (&buf[0], NULL, 2);
+}
+
+static inline const char *
+lex_number (void)
+{
+  const char *num = calloc (256, sizeof (char));
+  size_t len = 0;
+
+  while (isdigit (TOP_CHAR) || TOP_CHAR == '.' || TOP_CHAR == 'e'
+         || TOP_CHAR == 'E')
+    {
+      num[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  num[len] = '\0';
+  return num;
+}
+
+static inline char32_t
+lex_char (void)
+{
+  char buf[32] = { 0 };
+  size_t len = 0;
+
+  while (PEEK_CHAR != '\'')
+    {
+      buf[len++] = TOP_CHAR;
+      INPTR++;
+    }
+
+  if (len <= 2)
+    return buf[0];
+  else
+    return handle_escapes (&buf[0], len);
+}
+
+static inline const char32_t *
+lex_string (void)
+{
+  const char32_t *str = calloc (128, sizeof (char32_t));
+  size_t len = 0, cap = 128;
+
+  while (PEEK_CHAR != '"')
+    {
+      if (len + 1 >= cap)
+        {
+          cap *= 2;
+          str = realloc (str, cap * sizeof (char32_t));
+        }
+      if (TOP_CHAR == '\\')
+        {
+          char escape_seq[32] = { 0 };
+          size_t elen = 2;
+          escape_seq[0] = '\\';
+          if (PEEK_LOWER == 'x')
+            {
+              escape_seq[1] = 'x';
+              INPTR += 2;
+              while (isxdigit (TOP_CHAR))
+                {
+                  escape_seq[elen++] = TOP_CHAR;
+                  INPTR++;
+                }
+            }
+          else if (PEEK_LOWER == 'u')
+            {
+              escape_seq[1] = 'u';
+              INPTR += 2;
+              while (isxdigit (TOP_CHAR))
+                {
+                  escape_seq[elen++] = TOP_CHAR;
+                  INPTR++;
+                }
+            }
+          else
+            {
+              INPTR++;
+              escape_seq[1] = TOP_CHAR;
+              INPTR++;
+            }
+
+          str[len++] = handle_escapes (&escape_seq[0], elen);
+        }
+      else
+        {
+          str[len++] = TOP_CHAR;
+          INPTR++;
+        }
+    }
+
+  return str;
+}
+
 void
 cleanup_scanner (void)
 {
@@ -198,12 +356,12 @@ scan_program (void)
               if (strchr (lexeme, '.') || strchr (lexeme, 'e')
                   || strchr (lexeme, 'E'))
                 {
-                  const double lexeme = lex_real ();
+                  const double lexeme = strtod (lexeme, NULL);
                   insert_real_token (lexeme);
                 }
               else
                 {
-                  intmax_t lexeme = lex_integer ();
+                  intmax_t lexeme = strtoimax (lexeme, NULL, 10);
                   insert_int_token (lexeme);
                 }
               free (lexeme);
