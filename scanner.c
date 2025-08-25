@@ -19,7 +19,7 @@
   struct                                                                      \
   {                                                                           \
     int toktype;                                                              \
-    const Value_t *lexeme;                                                    \
+    const Value_t lexeme;                                                    \
   }
 
 #define Symbol                                                                \
