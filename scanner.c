@@ -128,6 +128,13 @@ insert_kw_token (Keyword_t lexeme)
   TSPTR++;
 }
 
+static inline void
+insert_typed_token (int toktype)
+{
+  TOKEN_STREAM[TSPTR].toktype == toktype;
+  TSPTR++;
+}
+
 static inline const char *
 lex_ident (void)
 {
@@ -308,8 +315,12 @@ scan_program (void)
 
   while (INPTR < INLEN && TOP_CHAR)
     {
+      unsigned old_inptr = INPTR;
       while (isblank (TOP_CHAR))
         INPTR++;
+
+      if (old_inptr < INPTR)
+        insert_typed_token (TOK_Whitespace);
 
       if (isalpha (TOP_CHAR) || TOP_CHAR == '_')
         {
@@ -319,7 +330,7 @@ scan_program (void)
             insert_kw_token (SYMBOL_TABLE[h].value.as_kw);
           else if (SYMBOL_TABLE[h].key != NULL)
             {
-              insert_ident_token (SYMBOL_TABLE[h].key);
+              insert_ident_token (SYMBOL_TABLE[h].value.as_ident);
               free (lexeme);
             }
           else
@@ -393,6 +404,152 @@ scan_program (void)
               insert_str_token (SYMBOL_TABLE[h].value.as_string);
               free (lexeme);
             }
+        }
+      else if (ispunct (TOP_CHAR))
+        {
+          bool dubskip = false;
+          switch (TOP_CHAR)
+            {
+            case '{':
+              insert_typed_token (TOK_LCurly);
+              break;
+            case '}':
+              insert_typed_token (TOK_RCurly);
+              break;
+            case '(':
+              insert_typed_token (TOK_LParen);
+              break;
+            case ')':
+              insert_typed_token (TOK_RParen);
+              break;
+            case '[':
+              insert_typed_token (TOK_LBrack);
+              break;
+            case ']':
+              insert_typed_token (TOK_RBrack);
+              break;
+            case ';':
+              insert_typed_token (TOK_Semicolon);
+              break;
+            case ',':
+              insert_typed_token (TOK_Comma);
+              break;
+            case '*':
+              insert_typed_token (TOK_Asterisk);
+              break;
+            case ':':
+              insert_typed_token (TOK_Colon);
+              break;
+            case '.':
+              insert_typed_token (TOK_Period);
+              break;
+            case '?':
+              insert_typed_token (TOK_QMark);
+              break;
+            case '&':
+              if (PEEK_CHAR == '&')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_DoubleAmpersand);
+                }
+              else
+                insert_typed_token (TOK_Ampersand);
+              break;
+            case '|':
+              if (PEEK_CHAR == '|')
+                {
+                  dubskip = true;
+                  insert_typed_token (TOK_DoubleBar);
+                }
+              else
+                insert_typed_token (TOK_Bar);
+              break;
+            case '+':
+              if (PEEK_CHAR == '+')
+                {
+                  dubskip = true;
+                  insert_typed_token (TOK_DoublePlus);
+                }
+              else
+                insert_typed_token (TOK_Plus);
+              break;
+            case '-':
+              if (PEEK_CHAR == '-')
+                {
+                  dubskip = true;
+                  insert_typed_token (TOK_DoubleDash);
+                }
+              else if (PEEK_CHAR == '>')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_DashRAngle);
+                }
+              else
+                insert_typed_token (TOK_Dash);
+              break;
+            case '>':
+              if (PEEK_CHAR == '=')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_RAngleEqual);
+                }
+              else if (PEEK_CHAR == '>')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_DoubleRAngle);
+                }
+              else
+                insert_typed_token (TOK_RAngle);
+              break;
+            case '<':
+              if (PEEK_CHAR == '=')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_LAngleEqual);
+                }
+              else if (PEEK_CHAR == '<')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_DoubleLAngle);
+                }
+              else
+                insert_typed_token (TOK_LAngle);
+              break;
+            case '=':
+              if (PEEK_CHAR == '=')
+                {
+                  dupskip = true;
+                  insert_typed_token (TOK_DoubleEqual);
+                }
+              else
+                insert_typed_token (TOK_Equal);
+              break;
+            case '!':
+              if (PEEK_CHAR == '=')
+                {
+                  dubskip = true;
+                  insert_typed_token (TOK_BangEqual);
+                }
+              else
+                insert_typed_token (TOK_Bang);
+              break;
+            case '~':
+              insert_typed_token (TOK_Tilde);
+              break;
+            case '/':
+              insert_typed_token (TOK_Solidus);
+              break;
+            case '%':
+              insert_typed_token (TOK_PcntSign);
+              break;
+            case '^':
+              insert_typed_token (TOK_Caret);
+              break;
+            default:
+              break;
+            }
+
+          INPTR += dubskip ? 2 : 1;
         }
     }
 }
